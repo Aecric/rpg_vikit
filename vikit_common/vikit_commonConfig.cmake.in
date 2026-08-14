@@ -1,17 +1,17 @@
-#######################################################
-# vikit_common source dir
-set( vikit_common_SOURCE_DIR "@CMAKE_CURRENT_SOURCE_DIR@")
+@PACKAGE_INIT@
 
-#######################################################
-# vikit_common build dir
-set( vikit_common_DIR "@CMAKE_CURRENT_BINARY_DIR@")
+include(CMakeFindDependencyMacro)
+find_dependency(OpenCV)
+find_dependency(Sophus)
+find_dependency(fmt)
 
-#######################################################
-set( vikit_common_INCLUDE_DIR  "@vikit_common_INCLUDE_DIR@" )
-set( vikit_common_INCLUDE_DIRS "@vikit_common_INCLUDE_DIR@" )
+include("${CMAKE_CURRENT_LIST_DIR}/vikit_commonTargets.cmake")
 
-set( vikit_common_LIBRARIES    "@vikit_common_LIBRARIES@" )
-set( vikit_common_LIBRARY      "@vikit_common_LIBRARIES@" )
+set(vikit_common_INCLUDE_DIR "${PACKAGE_PREFIX_DIR}/include")
+set(vikit_common_INCLUDE_DIRS "${vikit_common_INCLUDE_DIR}")
+set(vikit_common_LIBRARIES vikit::vikit_common)
+set(vikit_common_LIBRARY vikit::vikit_common)
+set(vikit_common_LIBRARY_DIR "${PACKAGE_PREFIX_DIR}/lib")
+set(vikit_common_LIBRARY_DIRS "${vikit_common_LIBRARY_DIR}")
 
-set( vikit_common_LIBRARY_DIR  "@vikit_common_LIBRARY_DIR@" )
-set( vikit_common_LIBRARY_DIRS "@vikit_common_LIBRARY_DIR@" )
+check_required_components(vikit_common)

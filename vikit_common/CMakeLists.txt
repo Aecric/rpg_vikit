@@ -1,18 +1,15 @@
 SET(PROJECT_NAME vikit_common)
 PROJECT(${PROJECT_NAME})
 CMAKE_MINIMUM_REQUIRED (VERSION 3.0)
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
 SET(CMAKE_BUILD_TYPE Release) # Release, RelWithDebInfo
 SET(CMAKE_VERBOSE_MAKEFILE OFF)
 SET(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${PROJECT_SOURCE_DIR}/CMakeModules/")
 SET(USE_ROS False) # Set False if you want to build this package without Catkin
 
-# Set build flags. Set IS_ARM on odroid board as environment variable
-SET(CMAKE_CXX_FLAGS "-Wall -D_LINUX -D_REENTRANT -march=native -Wno-unused-variable -Wno-unused-but-set-variable -Wno-unknown-pragmas")
-IF(DEFINED ENV{ARM_ARCHITECTURE})
-  SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -mfpu=neon -march=armv8-a")
-ELSE()
-  SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -mmmx -msse -msse -msse2 -msse3 -mssse3")
-ENDIF()
+# Set build flags for the selected target architecture.
+SET(CMAKE_CXX_FLAGS "-Wall -D_LINUX -D_REENTRANT -Wno-unused-variable -Wno-unused-but-set-variable -Wno-unknown-pragmas")
 message("Current CPU archtecture: ${CMAKE_SYSTEM_PROCESSOR}")
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "(x86)|(X86)|(amd64)|(AMD64)" )
   SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -mmmx -msse -msse -msse2 -msse3 -mssse3")
@@ -52,8 +49,8 @@ IF(USE_ROS)
     LIBRARIES ${PROJECT_NAME}
   )
 ELSE()
-  SET(EXECUTABLE_OUTPUT_PATH ${PROJECT_SOURCE_DIR}/bin)
-  SET(LIBRARY_OUTPUT_PATH ${PROJECT_SOURCE_DIR}/lib)
+  SET(EXECUTABLE_OUTPUT_PATH ${PROJECT_BINARY_DIR}/bin)
+  SET(LIBRARY_OUTPUT_PATH ${PROJECT_BINARY_DIR}/lib)
 ENDIF()
 
 # Set Sourcefiles
@@ -72,9 +69,12 @@ LIST(APPEND SOURCEFILES src/atan_camera.cpp
 
 # Create vikit library
 ADD_LIBRARY(${PROJECT_NAME} SHARED ${SOURCEFILES})
+TARGET_INCLUDE_DIRECTORIES(${PROJECT_NAME} PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 TARGET_LINK_LIBRARIES(${PROJECT_NAME}
   ${OpenCV_LIBS}
-  ${Sophus_LIBRARIES}
+  Sophus::Sophus
   fmt::fmt)
 
 IF(USE_ROS)
@@ -82,29 +82,43 @@ IF(USE_ROS)
 ENDIF()
 
 # Tests
-ADD_EXECUTABLE(test_vk_common_camera test/test_camera.cpp)
-TARGET_LINK_LIBRARIES(test_vk_common_camera ${PROJECT_NAME} ${OpenCV_LIBS})
+option(BUILD_TESTING "Build vikit_common tests" ON)
+if(BUILD_TESTING)
+  ADD_EXECUTABLE(test_vk_common_camera test/test_camera.cpp)
+  TARGET_LINK_LIBRARIES(test_vk_common_camera ${PROJECT_NAME} ${OpenCV_LIBS})
 
-ADD_EXECUTABLE(test_vk_common_triangulation test/test_triangulation.cpp)
-TARGET_LINK_LIBRARIES(test_vk_common_triangulation ${PROJECT_NAME} ${OpenCV_LIBS})
+  ADD_EXECUTABLE(test_vk_common_triangulation test/test_triangulation.cpp)
+  TARGET_LINK_LIBRARIES(test_vk_common_triangulation ${PROJECT_NAME} ${OpenCV_LIBS})
 
-ADD_EXECUTABLE(test_vk_common_patch_score test/test_patch_score.cpp)
-TARGET_LINK_LIBRARIES(test_vk_common_patch_score ${PROJECT_NAME} ${OpenCV_LIBS})
+  ADD_EXECUTABLE(test_vk_common_patch_score test/test_patch_score.cpp)
+  TARGET_LINK_LIBRARIES(test_vk_common_patch_score ${PROJECT_NAME} ${OpenCV_LIBS})
+endif()
 
 
 ################################################################################
 # Create the vikit_commonConfig.cmake file for other cmake projects.
 IF(NOT USE_ROS)
-  # In CMake 3.6 and later, reading the LOCATION property from a target is no longer allowed.
-  # GET_TARGET_PROPERTY( FULL_LIBRARY_NAME ${PROJECT_NAME} LOCATION )
-  set(VIKIT_COMMON_LOCATION $<TARGET_FILE:vikit_common>)
-  SET(vikit_common_LIBRARIES ${FULL_LIBRARY_NAME} )
-  SET(vikit_common_LIBRARY_DIR ${PROJECT_BINARY_DIR} )
-  SET(vikit_common_INCLUDE_DIR "${PROJECT_SOURCE_DIR}/include")
-  CONFIGURE_FILE( ${CMAKE_CURRENT_SOURCE_DIR}/vikit_commonConfig.cmake.in
-      ${CMAKE_CURRENT_BINARY_DIR}/vikit_commonConfig.cmake @ONLY IMMEDIATE )
-  export( PACKAGE vikit_common )
+  configure_package_config_file(
+    ${CMAKE_CURRENT_SOURCE_DIR}/vikit_commonConfig.cmake.in
+    ${CMAKE_CURRENT_BINARY_DIR}/vikit_commonConfig.cmake
+    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/vikit_common)
+  write_basic_package_version_file(
+    ${CMAKE_CURRENT_BINARY_DIR}/vikit_commonConfigVersion.cmake
+    VERSION 0.0.0
+    COMPATIBILITY AnyNewerVersion)
 
-  INSTALL(DIRECTORY include/vikit DESTINATION ${CMAKE_INSTALL_PREFIX}/include FILES_MATCHING PATTERN "*.h" )
-  INSTALL(TARGETS ${PROJECT_NAME} DESTINATION ${CMAKE_INSTALL_PREFIX}/lib )
+  INSTALL(DIRECTORY include/vikit DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+    FILES_MATCHING PATTERN "*.h")
+  INSTALL(TARGETS ${PROJECT_NAME} EXPORT vikit_commonTargets
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+  INSTALL(EXPORT vikit_commonTargets
+    FILE vikit_commonTargets.cmake
+    NAMESPACE vikit::
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/vikit_common)
+  INSTALL(FILES
+    ${CMAKE_CURRENT_BINARY_DIR}/vikit_commonConfig.cmake
+    ${CMAKE_CURRENT_BINARY_DIR}/vikit_commonConfigVersion.cmake
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/vikit_common)
 ENDIF()
